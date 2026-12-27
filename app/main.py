@@ -5,6 +5,7 @@ from google import genai
 from google.genai import types
 
 from app.schemas import ExpenseRequest, ExpenseResponse
+from app.database import init_db, save_expense, get_all_expenses
 
 load_dotenv()
 
@@ -15,6 +16,9 @@ if not api_key:
 client = genai.Client(api_key=api_key)
 
 app = FastAPI(title="Smart Finance AI Agent")
+
+# إنشاء الجدول تلقائياً عند تشغيل السيرفر
+init_db()
 
 
 @app.get("/")
@@ -33,6 +37,21 @@ def parse_expense(request: ExpenseRequest):
                 response_schema=ExpenseResponse,
             ),
         )
-        return ExpenseResponse.model_validate_json(response.text)
+        expense = ExpenseResponse.model_validate_json(response.text)
+
+        save_expense(
+            amount=expense.amount,
+            currency=expense.currency,
+            category=expense.category,
+            description=expense.description,
+            raw_text=request.text,
+        )
+
+        return expense
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/expenses")
+def list_expenses():
+    return get_all_expenses()
