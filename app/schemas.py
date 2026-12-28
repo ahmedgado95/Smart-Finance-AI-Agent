@@ -13,3 +13,10 @@ class ExpenseResponse(BaseModel):
         ..., description="Best matching category for the expense"
     )
     description: str = Field(..., description="Short clean description of what was bought or paid")
+
+class AskRequest(BaseModel):
+    question: str = Field(..., description="Natural language question about your expenses")
+
+
+class AskResponse(BaseModel):
+    answer: str = Field(..., description="AI agent's natural language answer grounded in your database")

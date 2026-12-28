@@ -4,8 +4,14 @@ from fastapi import FastAPI, HTTPException
 from google import genai
 from google.genai import types
 
-from app.schemas import ExpenseRequest, ExpenseResponse
-from app.database import init_db, save_expense, get_all_expenses
+from app.schemas import ExpenseRequest, ExpenseResponse, AskRequest, AskResponse
+from app.database import (
+    init_db,
+    save_expense,
+    get_all_expenses,
+    get_total_spending,
+    get_expenses_by_category,
+)
 
 load_dotenv()
 
@@ -55,3 +61,22 @@ def parse_expense(request: ExpenseRequest):
 @app.get("/expenses")
 def list_expenses():
     return get_all_expenses()
+
+@app.post("/ask", response_model=AskResponse)
+def ask_agent(request: AskRequest):
+    try:
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=request.question,
+            config=types.GenerateContentConfig(
+                system_instruction=(
+                    "You are a helpful personal finance assistant. "
+                    "Always use the provided tools to answer questions about the user's expenses. "
+                    "Reply in the same language the user used (Arabic or English)."
+                ),
+                tools=[get_total_spending, get_expenses_by_category],
+            ),
+        )
+        return AskResponse(answer=response.text)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))

@@ -1,5 +1,6 @@
 import sqlite3
 from pathlib import Path
+from typing import Optional
 
 DB_PATH = Path("data/expenses.db")
 
@@ -46,5 +47,42 @@ def get_all_expenses() -> list[dict]:
     with get_connection() as conn:
         rows = conn.execute(
             "SELECT * FROM expenses ORDER BY created_at DESC"
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+def get_total_spending(category: Optional[str] = None) -> dict:
+    """Calculate total spending across all expenses, optionally filtered by category.
+
+    Args:
+        category: Optional category filter (food, transport, utilities, shopping, entertainment, other).
+    """
+    with get_connection() as conn:
+        if category:
+            row = conn.execute(
+                "SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS count FROM expenses WHERE category = ?",
+                (category,),
+            ).fetchone()
+        else:
+            row = conn.execute(
+                "SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS count FROM expenses"
+            ).fetchone()
+
+        return {
+            "category": category or "all",
+            "total": row["total"],
+            "count": row["count"],
+        }
+
+
+def get_expenses_by_category(category: str) -> list[dict]:
+    """Return all saved expenses belonging to a specific category.
+
+    Args:
+        category: One of food, transport, utilities, shopping, entertainment, other.
+    """
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT id, amount, currency, category, description, created_at FROM expenses WHERE category = ? ORDER BY created_at DESC",
+            (category,),
         ).fetchall()
         return [dict(row) for row in rows]
