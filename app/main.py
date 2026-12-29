@@ -11,6 +11,8 @@ from app.database import (
     get_all_expenses,
     get_total_spending,
     get_expenses_by_category,
+    save_message,
+    get_chat_history,
 )
 
 load_dotenv()
@@ -65,9 +67,23 @@ def list_expenses():
 @app.post("/ask", response_model=AskResponse)
 def ask_agent(request: AskRequest):
     try:
+        history = get_chat_history(request.session_id, limit=10)
+        contents = [
+            types.Content(
+                role=msg["role"],
+                parts=[types.Part.from_text(text=msg["content"])],
+            )
+            for msg in history
+        ]
+        contents.append(
+            types.Content(
+                role="user",
+                parts=[types.Part.from_text(text=request.question)],
+            )
+        )
         response = client.models.generate_content(
             model="gemini-2.5-flash",
-            contents=request.question,
+            contents=contents,
             config=types.GenerateContentConfig(
                 system_instruction=(
                     "You are a helpful personal finance assistant. "
@@ -77,6 +93,9 @@ def ask_agent(request: AskRequest):
                 tools=[get_total_spending, get_expenses_by_category],
             ),
         )
+        save_message(request.session_id, "user", request.question)
+        save_message(request.session_id, "model", response.text)
+
         return AskResponse(answer=response.text)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

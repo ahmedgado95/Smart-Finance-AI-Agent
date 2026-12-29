@@ -16,13 +16,11 @@ def init_db():
     with get_connection() as conn:
         conn.execute(
             """
-            CREATE TABLE IF NOT EXISTS expenses (
+            CREATE TABLE IF NOT EXISTS chat_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                amount REAL NOT NULL,
-                currency TEXT NOT NULL,
-                category TEXT NOT NULL,
-                description TEXT NOT NULL,
-                raw_text TEXT,
+                session_id TEXT NOT NULL,
+                role TEXT NOT NULL,
+                content TEXT NOT NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
             """
@@ -84,5 +82,30 @@ def get_expenses_by_category(category: str) -> list[dict]:
         rows = conn.execute(
             "SELECT id, amount, currency, category, description, created_at FROM expenses WHERE category = ? ORDER BY created_at DESC",
             (category,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+def save_message(session_id: str, role: str, content: str) -> None:
+    """Save a single chat message (role: 'user' or 'model') to chat_history."""
+    with get_connection() as conn:
+        conn.execute(
+            "INSERT INTO chat_history (session_id, role, content) VALUES (?, ?, ?)",
+            (session_id, role, content),
+        )
+        conn.commit()
+
+
+def get_chat_history(session_id: str, limit: int = 10) -> list[dict]:
+    """Return the most recent messages for a session ordered from oldest to newest."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT role, content FROM (
+                SELECT id, role, content FROM chat_history
+                WHERE session_id = ?
+                ORDER BY id DESC
+                LIMIT ?
+            ) ORDER BY id ASC
+            """,
+            (session_id, limit),
         ).fetchall()
         return [dict(row) for row in rows]

@@ -16,6 +16,7 @@ class ExpenseResponse(BaseModel):
 
 class AskRequest(BaseModel):
     question: str = Field(..., description="Natural language question about your expenses")
+    session_id: str = Field(default="default", description="Conversation session ID for memory")
 
 
 class AskResponse(BaseModel):
