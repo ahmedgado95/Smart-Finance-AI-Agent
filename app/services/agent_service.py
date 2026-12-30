@@ -1,3 +1,5 @@
+import functools
+import time
 from datetime import date
 from google import genai
 from google.genai import types
@@ -14,11 +16,33 @@ from app.database import (
     save_message,
     get_chat_history,
 )
+from app.logger import get_logger
 from app.schemas import ExpenseResponse
 
+logger = get_logger("agent_service")
 client = genai.Client(api_key=GEMINI_API_KEY)
 
-AGENT_TOOLS = [
+
+def log_tool_call(func):
+    """Wrap a tool function to log its name, arguments, result, and execution time."""
+
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        start = time.perf_counter()
+        logger.info(f"TOOL CALLED -> {func.__name__}(args={args}, kwargs={kwargs})")
+        try:
+            result = func(*args, **kwargs)
+            elapsed_ms = (time.perf_counter() - start) * 1000
+            logger.info(f"TOOL SUCCESS -> {func.__name__} ({elapsed_ms:.1f} ms) | result={result}")
+            return result
+        except Exception as e:
+            logger.error(f"TOOL ERROR -> {func.__name__}: {e}")
+            raise
+
+    return wrapper
+
+
+RAW_TOOLS = [
     get_total_spending,
     get_expenses_by_category,
     add_expense,
@@ -28,8 +52,12 @@ AGENT_TOOLS = [
     get_spending_breakdown,
 ]
 
+# Wrap each tool while preserving its original signature and docstring via functools.wraps
+AGENT_TOOLS = [log_tool_call(tool) for tool in RAW_TOOLS]
+
 
 def parse_expense_text(text: str) -> ExpenseResponse:
+    logger.info(f"Parsing expense text: {text!r}")
     response = client.models.generate_content(
         model=GEMINI_MODEL,
         contents=f"Extract expense details from this text: {text}",
@@ -42,8 +70,10 @@ def parse_expense_text(text: str) -> ExpenseResponse:
 
 
 def run_agent(question: str, session_id: str) -> str:
-    history = get_chat_history(session_id, limit=MAX_CHAT_HISTORY)
+    req_start = time.perf_counter()
+    logger.info(f"ASK [session={session_id}] -> {question!r}")
 
+    history = get_chat_history(session_id, limit=MAX_CHAT_HISTORY)
     contents = [
         types.Content(
             role=msg["role"],
@@ -76,4 +106,7 @@ def run_agent(question: str, session_id: str) -> str:
 
     save_message(session_id, "user", question)
     save_message(session_id, "model", response.text)
+
+    total_ms = (time.perf_counter() - req_start) * 1000
+    logger.info(f"ANSWER [session={session_id}] ({total_ms:.1f} ms) -> {response.text!r}")
     return response.text

@@ -17,6 +17,6 @@ A production-grade personal finance AI agent built with FastAPI, SQLite, Pydanti
 - [x] Refactoring & Production Architecture (`config.py`, `services/`, `routers/`)
 
 ### Phase 3 — Advanced AI Engineering
-- [ ] Logging & Tool Call Observability
+- [x] Logging & Tool Call Observability
 - [ ] Automated Tests / Evaluation
 - [ ] Docker & Deployment Setup
