@@ -3,6 +3,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from google import genai
 from google.genai import types
+from datetime import date
 
 from app.schemas import ExpenseRequest, ExpenseResponse, AskRequest, AskResponse
 from app.database import (
@@ -16,6 +17,8 @@ from app.database import (
     add_expense,
     delete_expense,
     update_expense,
+    get_spending_by_date_range,
+    get_spending_breakdown,
 )
 
 load_dotenv()
@@ -83,13 +86,16 @@ def ask_agent(request: AskRequest):
                 parts=[types.Part.from_text(text=request.question)],
             )
         )
+        today = date.today().isoformat()
         response = client.models.generate_content(
             model="gemini-2.5-flash",
             contents=contents,
             config=types.GenerateContentConfig(
                 system_instruction=(
-                    "You are a helpful personal finance assistant. "
+                    f"You are a helpful personal finance assistant. Today's date is {today}. "
                     "Always use the provided tools to answer questions about the user's expenses. "
+                    "When the user mentions relative dates (like today, yesterday, this week, this month), "
+                    "convert them to YYYY-MM-DD using today's date. "
                     "Reply in the same language the user used (Arabic or English)."
                 ),
                 tools=[
@@ -98,6 +104,8 @@ def ask_agent(request: AskRequest):
                     add_expense,
                     delete_expense,
                     update_expense,
+                    get_spending_by_date_range,
+                    get_spending_breakdown,
                 ],
             ),
         )

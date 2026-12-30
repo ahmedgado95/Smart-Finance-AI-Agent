@@ -190,3 +190,87 @@ def update_expense(
             "category": new_category,
             "description": new_description,
         }
+def get_spending_by_date_range(
+    start_date: str,
+    end_date: Optional[str] = None,
+) -> dict:
+    """Calculate total spending and list expenses between start_date and end_date (inclusive).
+
+    Args:
+        start_date: Start date in YYYY-MM-DD format.
+        end_date: Optional end date in YYYY-MM-DD format. If omitted, defaults to start_date (single day).
+    """
+    effective_end = end_date or start_date
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, amount, currency, category, description, created_at
+            FROM expenses
+            WHERE DATE(created_at) BETWEEN ? AND ?
+            ORDER BY created_at DESC
+            """,
+            (start_date, effective_end),
+        ).fetchall()
+
+        total_row = conn.execute(
+            """
+            SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS count
+            FROM expenses
+            WHERE DATE(created_at) BETWEEN ? AND ?
+            """,
+            (start_date, effective_end),
+        ).fetchone()
+
+        return {
+            "start_date": start_date,
+            "end_date": effective_end,
+            "total": total_row["total"],
+            "count": total_row["count"],
+            "expenses": [dict(row) for row in rows],
+        }
+
+
+def get_spending_breakdown(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+) -> list[dict]:
+    """Return total spending grouped by category, optionally filtered by date range.
+
+    Args:
+        start_date: Optional start date in YYYY-MM-DD format.
+        end_date: Optional end date in YYYY-MM-DD format.
+    """
+    with get_connection() as conn:
+        if start_date and end_date:
+            rows = conn.execute(
+                """
+                SELECT category, COALESCE(SUM(amount), 0) AS total, COUNT(*) AS count
+                FROM expenses
+                WHERE DATE(created_at) BETWEEN ? AND ?
+                GROUP BY category
+                ORDER BY total DESC
+                """,
+                (start_date, end_date),
+            ).fetchall()
+        elif start_date:
+            rows = conn.execute(
+                """
+                SELECT category, COALESCE(SUM(amount), 0) AS total, COUNT(*) AS count
+                FROM expenses
+                WHERE DATE(created_at) >= ?
+                GROUP BY category
+                ORDER BY total DESC
+                """,
+                (start_date,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT category, COALESCE(SUM(amount), 0) AS total, COUNT(*) AS count
+                FROM expenses
+                GROUP BY category
+                ORDER BY total DESC
+                """
+            ).fetchall()
+
+        return [dict(row) for row in rows]
