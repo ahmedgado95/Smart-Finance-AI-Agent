@@ -110,3 +110,54 @@ def run_agent(question: str, session_id: str) -> str:
     total_ms = (time.perf_counter() - req_start) * 1000
     logger.info(f"ANSWER [session={session_id}] ({total_ms:.1f} ms) -> {response.text!r}")
     return response.text
+
+async def stream_agent(question: str, session_id: str):
+    """Run tool calling via Gemini async API, then stream the response via SSE."""
+    import asyncio
+    req_start = time.perf_counter()
+    logger.info(f"ASK STREAM [session={session_id}] -> {question!r}")
+
+    history = get_chat_history(session_id, limit=MAX_CHAT_HISTORY)
+    contents = [
+        types.Content(
+            role=msg["role"],
+            parts=[types.Part.from_text(text=msg["content"])],
+        )
+        for msg in history
+    ]
+    contents.append(
+        types.Content(
+            role="user",
+            parts=[types.Part.from_text(text=question)],
+        )
+    )
+
+    today = date.today().isoformat()
+    response = await client.aio.models.generate_content(
+        model=GEMINI_MODEL,
+        contents=contents,
+        config=types.GenerateContentConfig(
+            system_instruction=(
+                f"You are a helpful personal finance assistant. Today's date is {today}. "
+                "Always use the provided tools to answer questions about the user's expenses. "
+                "When the user mentions relative dates (like today, yesterday, this week, this month), "
+                "convert them to YYYY-MM-DD using today's date. "
+                "Reply in the same language the user used (Arabic or English)."
+            ),
+            tools=AGENT_TOOLS,
+        ),
+    )
+
+    full_answer = response.text or ""
+    # Stream word by word over SSE
+    for word in full_answer.split(" "):
+        if word:
+            yield f"data: {word} \n\n"
+            await asyncio.sleep(0.03)
+
+    save_message(session_id, "user", question)
+    save_message(session_id, "model", full_answer)
+
+    total_ms = (time.perf_counter() - req_start) * 1000
+    logger.info(f"STREAM COMPLETE [session={session_id}] ({total_ms:.1f} ms)")
+    yield "data: [DONE]\n\n"

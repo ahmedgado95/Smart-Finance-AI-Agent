@@ -9,6 +9,7 @@ A production-grade personal finance AI agent built with FastAPI, SQLite, Pydanti
 - [x] Structured Outputs (`POST /parse-expense` using Gemini API & Pydantic)
 - [x] Database integration (SQLite — `GET /expenses`)
 - [x] Tool Calling & AI Agent queries (`POST /ask`)
+- [x] Async SSE Streaming (`POST /ask/stream`)
 
 ### Phase 2 — Intermediate AI Engineering
 - [x] Conversation Memory (`chat_history` & `session_id`)
