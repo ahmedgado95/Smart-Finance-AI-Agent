@@ -13,6 +13,9 @@ from app.database import (
     get_expenses_by_category,
     save_message,
     get_chat_history,
+    add_expense,
+    delete_expense,
+    update_expense,
 )
 
 load_dotenv()
@@ -25,7 +28,6 @@ client = genai.Client(api_key=api_key)
 
 app = FastAPI(title="Smart Finance AI Agent")
 
-# إنشاء الجدول تلقائياً عند تشغيل السيرفر
 init_db()
 
 
@@ -90,7 +92,13 @@ def ask_agent(request: AskRequest):
                     "Always use the provided tools to answer questions about the user's expenses. "
                     "Reply in the same language the user used (Arabic or English)."
                 ),
-                tools=[get_total_spending, get_expenses_by_category],
+                tools=[
+                    get_total_spending,
+                    get_expenses_by_category,
+                    add_expense,
+                    delete_expense,
+                    update_expense,
+                ],
             ),
         )
         save_message(request.session_id, "user", request.question)

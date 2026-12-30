@@ -12,4 +12,5 @@ A production-grade personal finance AI agent built with FastAPI, SQLite, Pydanti
 
 ### Phase 2 — Intermediate AI Engineering
 - [x] Conversation Memory (`chat_history` & `session_id`)
-- [ ] Action Tools (Add / Update / Delete expenses via chat)
+- [x] Action Tools (Add / Update / Delete expenses via chat)
+- [ ] Date Filtering & Spending Analytics
