@@ -29,3 +29,7 @@ A production-grade personal finance AI agent built with FastAPI, SQLite, Qdrant 
 - [x] RAG Endpoints (`POST /rag/ingest`, `POST /rag/search`)
 - [x] RAG Tool Integration (`search_finance_docs` connected to AI Agent with source citations)
 - [x] Hybrid Search (Keyword + Vector) & Reranking
+
+### Phase 5 — Evaluation & Guardrails
+- [x] RAG Retrieval Evaluation Harness (`eval/rag_eval_set.json`, `eval/eval_rag.py` — Hit@K, MRR, Keyword Recall)
+- [ ] Grounding & Refusal Guardrails (unanswerable/out-of-scope handling)

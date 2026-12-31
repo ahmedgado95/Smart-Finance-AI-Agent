@@ -1,0 +1,37 @@
+[
+  {
+    "id": "q1_food_limit_ar",
+    "query": "إيه الحد الأقصى لمصاريف الأكل حسب سياسة الميزانية؟",
+    "expected_source": "budget_policy.md",
+    "expected_keyword": "4,000",
+    "answerable": true
+  },
+  {
+    "id": "q2_single_meal_rule",
+    "query": "500 EGP single meal rule",
+    "expected_source": "budget_policy.md",
+    "expected_keyword": "500",
+    "answerable": true
+  },
+  {
+    "id": "q3_subscriptions_cap",
+    "query": "subscriptions 2000 EGP per month",
+    "expected_source": "budget_policy.md",
+    "expected_keyword": "subscriptions",
+    "answerable": true
+  },
+  {
+    "id": "q4_receipt_retention",
+    "query": "how long keep receipts days",
+    "expected_source": "budget_policy.md",
+    "expected_keyword": "90 days",
+    "answerable": true
+  },
+  {
+    "id": "q5_unanswerable_tax",
+    "query": "ما هي نسبة ضريبة القيمة المضافة على العقارات في اليابان؟",
+    "expected_source": null,
+    "expected_keyword": null,
+    "answerable": false
+  }
+]
