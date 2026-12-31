@@ -32,4 +32,4 @@ A production-grade personal finance AI agent built with FastAPI, SQLite, Qdrant 
 
 ### Phase 5 — Evaluation & Guardrails
 - [x] RAG Retrieval Evaluation Harness (`eval/rag_eval_set.json`, `eval/eval_rag.py` — Hit@K, MRR, Keyword Recall)
-- [ ] Grounding & Refusal Guardrails (unanswerable/out-of-scope handling)
+- [x] Grounding & Refusal Guardrails (unanswerable/out-of-scope handling)

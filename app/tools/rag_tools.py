@@ -1,15 +1,24 @@
 from typing import Dict, Any
 from app.services.rag_service import search_documents
 
+MIN_VECTOR_SCORE = 0.50
 
-def search_finance_docs(query: str, limit: int = 3) -> Dict[str, Any]:
+
+def search_finance_docs(query: str, limit: int = 3) -> dict:
     """
-    Search uploaded finance documents (e.g., budget policies, receipts, PDFs)
-    for rules, limits, approval requirements, or savings targets.
-    Always cite the returned source filename when answering from these results.
+    Search personal finance policy documents (budget_policy.md, etc.).
+    Returns a grounded refusal flag if no relevant passage is found.
     """
-    results = search_documents(query=query, limit=limit)
+    results = search_documents(query=query, limit=limit, hybrid=True)
+
+    if not results or max(r.get("vector_score", 0.0) for r in results) < MIN_VECTOR_SCORE:
+        return {
+            "found": False,
+            "message": "No relevant information found in the finance policy documents. Do not fabricate an answer.",
+            "results": [],
+        }
+
     return {
-        "query": query,
-        "matches": results,
+        "found": True,
+        "results": results,
     }
