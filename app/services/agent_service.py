@@ -58,6 +58,18 @@ RAW_TOOLS = [
 AGENT_TOOLS = [log_tool_call(tool) for tool in RAW_TOOLS]
 
 
+def _build_system_instruction(today: str) -> str:
+    return (
+        f"You are a helpful personal finance assistant. Today's date is {today}. "
+        "Always use the provided tools to answer questions about the user's expenses. "
+        "Use search_finance_docs for questions about budget policies, spending limits, rules, or uploaded documents, and cite the source filename. "
+        "Grounding rule: When calling search_finance_docs, if it returns 'found': false, explicitly state that this information is not covered in the uploaded finance documents. Never guess or fabricate numbers, policies, or tax rates. "
+        "When the user mentions relative dates (like today, yesterday, this week, this month), "
+        "convert them to YYYY-MM-DD using today's date. "
+        "Reply in the same language the user used (Arabic or English)."
+    )
+
+
 def parse_expense_text(text: str) -> ExpenseResponse:
     logger.info(f"Parsing expense text: {text!r}")
     response = client.models.generate_content(
@@ -95,15 +107,7 @@ def run_agent(question: str, session_id: str) -> str:
         model=GEMINI_MODEL,
         contents=contents,
         config=types.GenerateContentConfig(
-            system_instruction=(
-                f"You are a helpful personal finance assistant. Today's date is {today}. "
-                "Always use the provided tools to answer questions about the user's expenses. "
-                "Use search_finance_docs for questions about budget policies, spending limits, rules, or uploaded documents, and cite the source filename. "
-                "Grounding rule: When calling search_finance_docs, if it returns 'found': false, explicitly state that this information is not covered in the uploaded finance documents. Never guess or fabricate numbers, policies, or tax rates. "
-                "When the user mentions relative dates (like today, yesterday, this week, this month), "
-                "convert them to YYYY-MM-DD using today's date. "
-                "Reply in the same language the user used (Arabic or English)."
-            ),
+            system_instruction=_build_system_instruction(today),
             tools=AGENT_TOOLS,
         ),
     )
@@ -114,6 +118,7 @@ def run_agent(question: str, session_id: str) -> str:
     total_ms = (time.perf_counter() - req_start) * 1000
     logger.info(f"ANSWER [session={session_id}] ({total_ms:.1f} ms) -> {response.text!r}")
     return response.text
+
 
 async def stream_agent(question: str, session_id: str):
     """Run tool calling via Gemini async API, then stream the response via SSE."""
@@ -141,14 +146,7 @@ async def stream_agent(question: str, session_id: str):
         model=GEMINI_MODEL,
         contents=contents,
         config=types.GenerateContentConfig(
-            system_instruction=(
-                f"You are a helpful personal finance assistant. Today's date is {today}. "
-                "Always use the provided tools to answer questions about the user's expenses. "
-                "Use search_finance_docs for questions about budget policies, spending limits, rules, or uploaded documents, and cite the source filename. "
-                "When the user mentions relative dates (like today, yesterday, this week, this month), "
-                "convert them to YYYY-MM-DD using today's date. "
-                "Reply in the same language the user used (Arabic or English)."
-            ),
+            system_instruction=_build_system_instruction(today),
             tools=AGENT_TOOLS,
         ),
     )

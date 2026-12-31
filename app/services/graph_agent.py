@@ -1,11 +1,20 @@
+from datetime import date
 from typing import Literal, TypedDict
+from google import genai
+from google.genai import types
 from langgraph.graph import StateGraph, END
-from app.services.rag_service import search_documents
+
+from app.config import GEMINI_API_KEY, GEMINI_MODEL
+from app.database import get_expenses_by_category, get_total_spending, save_message
+from app.services.agent_service import _build_system_instruction
 from app.tools.rag_tools import search_finance_docs
+
+client = genai.Client(api_key=GEMINI_API_KEY)
 
 
 class AgentState(TypedDict):
     question: str
+    session_id: str
     route: Literal["expenses", "policy", "general"]
     answer: str
 
@@ -13,8 +22,14 @@ class AgentState(TypedDict):
 def router_node(state: AgentState) -> dict:
     """Routes the user query to the appropriate specialized node."""
     q = state["question"].lower()
-    policy_keywords = ["policy", "limit", "budget", "rule", "سياسة", "حد", "ميزانية", "ضريبة", "اشتراك", "subscription", "receipt"]
-    expense_keywords = ["spent", "spend", "expense", "add", "delete", "update", "صرفت", "مصروف", "مصاريف", "أضف", "احذف", "عدل", "كام"]
+    policy_keywords = [
+        "policy", "limit", "budget", "rule", "سياسة", "حد", "ميزانية",
+        "ضريبة", "اشتراك", "subscription", "receipt",
+    ]
+    expense_keywords = [
+        "spent", "spend", "expense", "add", "delete", "update",
+        "صرفت", "مصروف", "مصاريف", "أضف", "احذف", "عدل", "كام",
+    ]
 
     if any(k in q for k in policy_keywords):
         return {"route": "policy"}
@@ -24,22 +39,57 @@ def router_node(state: AgentState) -> dict:
 
 
 def policy_node(state: AgentState) -> dict:
-    """Handles policy/document questions using the guarded RAG tool."""
+    """Handles policy/document questions using the guarded RAG tool + Gemini synthesis."""
     res = search_finance_docs(state["question"])
     if not res.get("found"):
         return {"answer": "عذراً، هذه المعلومات غير مشمولة في وثائق التمويل المتاحة لدي."}
-    top = res["results"][0]
-    return {"answer": f"[Policy: {top['source']}]\n{top['text']}"}
+
+    context_blocks = "\n\n".join(
+        f"[Source: {r.get('source')} | page {r.get('page')}]\n{r.get('text')}"
+        for r in res.get("results", [])
+    )
+    today = date.today().isoformat()
+    prompt = (
+        f"Question: {state['question']}\n\n"
+        f"Retrieved policy context:\n{context_blocks}\n\n"
+        "Answer accurately using ONLY the context above and cite the source filename."
+    )
+    response = client.models.generate_content(
+        model=GEMINI_MODEL,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            system_instruction=_build_system_instruction(today),
+        ),
+    )
+    return {"answer": response.text or ""}
 
 
 def expenses_node(state: AgentState) -> dict:
-    """Placeholder node for SQLite expense operations (to be wired to expense tools)."""
-    return {"answer": f"[Expenses Route] Query queued for expense tools: {state['question']}"}
+    """Handles SQLite expense queries using Gemini with expense tools."""
+    today = date.today().isoformat()
+    expense_tools = [get_total_spending, get_expenses_by_category]
+    response = client.models.generate_content(
+        model=GEMINI_MODEL,
+        contents=state["question"],
+        config=types.GenerateContentConfig(
+            system_instruction=_build_system_instruction(today),
+            tools=expense_tools,
+        ),
+    )
+    return {"answer": response.text or ""}
 
 
 def general_node(state: AgentState) -> dict:
-    """Handles general queries outside expenses and policy."""
-    return {"answer": f"[General Route] I can help with your expenses or finance policies. You asked: {state['question']}"}
+    """Handles general finance queries."""
+    today = date.today().isoformat()
+    response = client.models.generate_content(
+        model=GEMINI_MODEL,
+        contents=state["question"],
+        config=types.GenerateContentConfig(
+            system_instruction=_build_system_instruction(today),
+        ),
+    )
+    return {"answer": response.text or ""}
 
 
 def _route_selector(state: AgentState) -> str:
@@ -70,3 +120,19 @@ def build_finance_graph():
 
 
 finance_graph = build_finance_graph()
+
+
+def run_graph_agent(question: str, session_id: str) -> dict:
+    """Invokes the LangGraph workflow and persists the conversation turn."""
+    state = finance_graph.invoke({
+        "question": question,
+        "session_id": session_id,
+        "route": "general",
+        "answer": "",
+    })
+    save_message(session_id, "user", question)
+    save_message(session_id, "model", state["answer"])
+    return {
+        "route": state["route"],
+        "answer": state["answer"],
+    }

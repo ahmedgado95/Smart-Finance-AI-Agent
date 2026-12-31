@@ -36,4 +36,4 @@ A production-grade personal finance AI agent built with FastAPI, SQLite, Qdrant 
 
 ### Phase 6 — Multi-Agent Orchestration (LangGraph)
 - [x] LangGraph Router State Graph (`app/services/graph_agent.py` — `router`, `policy`, `expenses`, `general` nodes)
-- [ ] Wire `expenses_node` to SQLite tools & `policy_node` to Gemini synthesis (via FastAPI endpoint)
+- [x] Wire `expenses_node` to SQLite tools & `policy_node` to Gemini synthesis (via FastAPI endpoint)
