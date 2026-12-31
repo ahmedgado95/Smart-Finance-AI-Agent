@@ -1,6 +1,6 @@
 # Smart-Finance-AI-Agent
 
-A production-grade personal finance AI agent built with FastAPI, SQLite, Pydantic, and the Google Gemini API.
+A production-grade personal finance AI agent built with FastAPI, SQLite, Qdrant (RAG), Pydantic, and the Google Gemini API.
 
 ## Progress
 
@@ -21,3 +21,11 @@ A production-grade personal finance AI agent built with FastAPI, SQLite, Pydanti
 - [x] Logging & Tool Call Observability
 - [x] Automated Tests / Evaluation
 - [x] Docker & Deployment Setup
+
+### Phase 4 — Production RAG
+- [x] Embeddings & Vector Similarity (`gemini-embedding-001` via `google-genai`)
+- [x] Qdrant Vector Database (Docker via `docker-compose.yml` on port `6333`)
+- [x] Document Ingestion Pipeline (`.md`, `.txt`, `.pdf` -> chunking with overlap -> Qdrant `finance_docs`)
+- [x] RAG Endpoints (`POST /rag/ingest`, `POST /rag/search`)
+- [x] RAG Tool Integration (`search_finance_docs` connected to AI Agent with source citations)
+- [ ] Hybrid Search (Keyword + Vector) & Reranking

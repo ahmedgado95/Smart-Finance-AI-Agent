@@ -3,6 +3,7 @@ import time
 from datetime import date
 from google import genai
 from google.genai import types
+from app.tools.rag_tools import search_finance_docs
 
 from app.config import GEMINI_API_KEY, GEMINI_MODEL, MAX_CHAT_HISTORY
 from app.database import (
@@ -50,6 +51,7 @@ RAW_TOOLS = [
     update_expense,
     get_spending_by_date_range,
     get_spending_breakdown,
+    search_finance_docs,
 ]
 
 # Wrap each tool while preserving its original signature and docstring via functools.wraps
@@ -96,6 +98,7 @@ def run_agent(question: str, session_id: str) -> str:
             system_instruction=(
                 f"You are a helpful personal finance assistant. Today's date is {today}. "
                 "Always use the provided tools to answer questions about the user's expenses. "
+                "Use search_finance_docs for questions about budget policies, spending limits, rules, or uploaded documents, and cite the source filename. "
                 "When the user mentions relative dates (like today, yesterday, this week, this month), "
                 "convert them to YYYY-MM-DD using today's date. "
                 "Reply in the same language the user used (Arabic or English)."
@@ -140,6 +143,7 @@ async def stream_agent(question: str, session_id: str):
             system_instruction=(
                 f"You are a helpful personal finance assistant. Today's date is {today}. "
                 "Always use the provided tools to answer questions about the user's expenses. "
+                "Use search_finance_docs for questions about budget policies, spending limits, rules, or uploaded documents, and cite the source filename. "
                 "When the user mentions relative dates (like today, yesterday, this week, this month), "
                 "convert them to YYYY-MM-DD using today's date. "
                 "Reply in the same language the user used (Arabic or English)."
