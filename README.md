@@ -28,4 +28,4 @@ A production-grade personal finance AI agent built with FastAPI, SQLite, Qdrant 
 - [x] Document Ingestion Pipeline (`.md`, `.txt`, `.pdf` -> chunking with overlap -> Qdrant `finance_docs`)
 - [x] RAG Endpoints (`POST /rag/ingest`, `POST /rag/search`)
 - [x] RAG Tool Integration (`search_finance_docs` connected to AI Agent with source citations)
-- [ ] Hybrid Search (Keyword + Vector) & Reranking
+- [x] Hybrid Search (Keyword + Vector) & Reranking

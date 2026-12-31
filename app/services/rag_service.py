@@ -1,5 +1,6 @@
 import os
 import uuid
+import re
 from typing import List, Dict, Any
 from pathlib import Path
 from pypdf import PdfReader
@@ -117,21 +118,83 @@ def ingest_documents() -> Dict[str, Any]:
     }
 
 
-def search_documents(query: str, limit: int = 3) -> List[Dict[str, Any]]:
-    """Searches Qdrant for the most relevant document chunks."""
+def _tokenize(text: str) -> List[str]:
+    """Extracts lowercase words and numbers for both English and Arabic."""
+    return re.findall(r"[\w\u0600-\u06FF]+", text.lower())
+
+
+def _keyword_score(query_tokens: List[str], text: str) -> float:
+    """Simple keyword overlap score (exact + partial token matching)."""
+    if not query_tokens:
+        return 0.0
+    doc_tokens = set(_tokenize(text))
+    matches = sum(1 for token in query_tokens if token in doc_tokens)
+    return matches / len(query_tokens)
+
+
+def search_documents(query: str, limit: int = 3, hybrid: bool = True, rrf_k: int = 60) -> List[Dict[str, Any]]:
+    """
+    Searches Qdrant using Vector Search and optionally reranks with
+    Keyword Search via Reciprocal Rank Fusion (RRF).
+    """
     query_vector = _get_embedding(query)
+    # Fetch more candidates when hybrid is enabled so reranking has room to reorder
+    fetch_limit = max(limit * 3, 10) if hybrid else limit
+
     results = qdrant.query_points(
         collection_name=COLLECTION_NAME,
         query=query_vector,
-        limit=limit,
+        limit=fetch_limit,
     ).points
+
+    if not results:
+        return []
+
+    candidates = []
+    query_tokens = _tokenize(query)
+
+    for rank_idx, hit in enumerate(results, start=1):
+        text = hit.payload.get("text", "")
+        candidates.append({
+            "source": hit.payload.get("source"),
+            "page": hit.payload.get("page"),
+            "text": text,
+            "vector_score": round(hit.score, 4),
+            "vector_rank": rank_idx,
+            "keyword_score": round(_keyword_score(query_tokens, text), 4),
+        })
+
+    if not hybrid:
+        return [
+            {
+                "score": c["vector_score"],
+                "source": c["source"],
+                "page": c["page"],
+                "text": c["text"],
+            }
+            for c in candidates[:limit]
+        ]
+
+    # Rank candidates by keyword_score descending
+    keyword_sorted = sorted(candidates, key=lambda x: x["keyword_score"], reverse=True)
+    for rank_idx, c in enumerate(keyword_sorted, start=1):
+        c["keyword_rank"] = rank_idx
+        # Reciprocal Rank Fusion (RRF)
+        c["rrf_score"] = round(
+            (1.0 / (rrf_k + c["vector_rank"])) + (1.0 / (rrf_k + c["keyword_rank"])),
+            5,
+        )
+
+    reranked = sorted(candidates, key=lambda x: x["rrf_score"], reverse=True)[:limit]
 
     return [
         {
-            "score": round(hit.score, 4),
-            "source": hit.payload.get("source"),
-            "page": hit.payload.get("page"),
-            "text": hit.payload.get("text"),
+            "score": c["rrf_score"],
+            "vector_score": c["vector_score"],
+            "keyword_score": c["keyword_score"],
+            "source": c["source"],
+            "page": c["page"],
+            "text": c["text"],
         }
-        for hit in results
+        for c in reranked
     ]
